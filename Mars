@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -u
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+JAR="$SCRIPT_DIR/Mars4_5.jar"
+if ! command -v java >/dev/null 2>&1; then
+    printf '%s\n' 'Java não foi encontrado. Tentando instalar o OpenJDK pelo dnf...'
+    if ! command -v dnf >/dev/null 2>&1; then
+        printf '%s\n' 'Erro: dnf não está disponível para instalar o Java.' >&2
+        exit 1
+    fi
+    if ! sudo dnf install -y java-latest-openjdk; then
+        printf '%s\n' 'Erro: não foi possível instalar o Java.' >&2
+        exit 1
+    fi
+fi
+
+JAVA_GUI="$(command -v java)"
+if [[ -x /usr/lib/jvm/java-latest-openjdk/bin/java ]]; then
+    JAVA_GUI="/usr/lib/jvm/java-latest-openjdk/bin/java"
+fi
+
+# When arguments are provided, pass them to MARS CLI (for example: ./Mars nc jogo.asm).
+if [[ $# -gt 0 ]]; then
+    exec "$JAVA_GUI" -jar "$JAR" "$@"
+fi
+
+# The desktop session here is Wayland with XWayland. MARS uses Swing/X11,
+# so explicitly select XWayland and clear headless overrides from the shell.
+if [[ -n "${DISPLAY:-}" ]]; then
+    exec env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS -u JDK_JAVA_OPTIONS \
+        "$JAVA_GUI" -Djava.awt.headless=false -jar "$JAR"
+fi
+
+printf '%s\n' 'Erro: não há um display X11 disponível para abrir a janela do MARS.' >&2
+exit 1
